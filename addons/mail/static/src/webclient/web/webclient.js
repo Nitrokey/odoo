@@ -1,7 +1,6 @@
 import { browser } from "@web/core/browser/browser";
 import { rpc } from "@web/core/network/rpc";
 import { useService } from "@web/core/utils/hooks";
-
 import { patch } from "@web/core/utils/patch";
 import { WebClient } from "@web/webclient/webclient";
 import { onWillDestroy } from "@odoo/owl";
@@ -103,22 +102,7 @@ patch(WebClient.prototype, {
             );
             // Use the dedicated JSON-RPC route (instead of a plain ORM call) so the server
             // can set the refresh token as an HttpOnly cookie in the same response.
-            const result = await rpc("/web/push/device/register", kwargs);
-            // Forward the access token to the service worker for session-independent
-            // subscription renewal (pushsubscriptionchange without an active session).
-            if (result?.token) {
-                const registration = await browser.navigator.serviceWorker?.getRegistration();
-                registration?.active?.postMessage({
-                    type: "STORE_PUSH_TOKEN",
-                    payload: { token: result.token },
-                });
-            }
-            if (result?.error) {
-                // Mimic the RPC error shape so the InvalidVapidError retry check below works.
-                const err = new Error(result.error);
-                err.data = { name: result.error };
-                throw err;
-            }
+            await rpc("/web/push/device/register", kwargs);
         } catch (e) {
             const invalidVapidErrorClass = "odoo.addons.mail.tools.jwt.InvalidVapidError";
             const warningMessage = "Error sending subscription information to the server";
